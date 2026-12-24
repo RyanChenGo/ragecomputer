@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <title>CyberOS 11 - Ultimate Hardware Tear-Down</title>
+  <title>CyberOS 11 v2.0 - Hardware Destruction Sim</title>
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
     body, html {
@@ -19,10 +19,16 @@
       display: flex; flex-direction: column; z-index: 100; box-shadow: 10px 0 30px rgba(0,0,0,0.8);
     }
     .panel-hdr {
-      padding: 16px; background: #161b24; border-bottom: 1px solid #232936;
-      font-size: 13px; font-weight: bold; color: #00ff88; letter-spacing: 1px;
-      display: flex; justify-content: space-between; align-items: center;
+      padding: 12px 16px; background: #161b24; border-bottom: 1px solid #232936;
+      font-size: 13px; font-weight: bold; color: #00ff88;
+      display: flex; justify-content: space-between; align-items: center; gap: 6px;
     }
+    .hdr-btns { display: flex; gap: 6px; }
+    .btn-reboot { background: #eab308; color: #000; border: none; padding: 5px 10px; border-radius: 4px; cursor: pointer; font-weight: bold; font-size: 11px; }
+    .btn-fix { background: #0284c7; color: #fff; border: none; padding: 5px 10px; border-radius: 4px; cursor: pointer; font-weight: bold; font-size: 11px; }
+    .btn-reboot:hover { background: #facc15; }
+    .btn-fix:hover { background: #38bdf8; }
+
     #parts-list {
       flex: 1; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 6px;
     }
@@ -50,16 +56,15 @@
 
     /* Windows on Desktop */
     .win {
-      position: absolute; background: rgba(30, 41, 59, 0.85); backdrop-filter: blur(12px);
-      border: 1px solid rgba(255,255,255,0.15); border-radius: 8px; box-shadow: 0 10px 30px rgba(0,0,0,0.5);
-      display: flex; flex-direction: column; overflow: hidden; min-width: 280px;
+      position: absolute; background: rgba(22, 28, 40, 0.9); backdrop-filter: blur(12px);
+      border: 1px solid rgba(255,255,255,0.15); border-radius: 8px; box-shadow: 0 10px 30px rgba(0,0,0,0.6);
+      display: flex; flex-direction: column; overflow: hidden;
     }
     .win-hdr {
-      background: rgba(15, 23, 42, 0.8); padding: 8px 12px; font-size: 12px; font-weight: bold;
+      background: rgba(15, 23, 42, 0.9); padding: 8px 12px; font-size: 12px; font-weight: bold;
       display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid rgba(255,255,255,0.1);
-      cursor: move;
     }
-    .win-body { padding: 12px; flex: 1; font-family: monospace; font-size: 11px; overflow-y: auto; }
+    .win-body { padding: 12px; flex: 1; font-size: 12px; overflow-y: auto; }
 
     /* Taskbar */
     #taskbar {
@@ -68,78 +73,115 @@
       border-top: 1px solid rgba(255,255,255,0.1); display: flex; justify-content: space-between;
       align-items: center; padding: 0 16px; z-index: 50;
     }
-    .start-btn {
-      background: #0284c7; color: #fff; padding: 6px 14px; border-radius: 4px;
-      font-size: 12px; font-weight: bold; cursor: pointer;
-    }
+    .start-btn { background: #0284c7; color: #fff; padding: 6px 14px; border-radius: 4px; font-size: 12px; font-weight: bold; }
     .tray { display: flex; gap: 14px; font-size: 12px; color: #cbd5e1; align-items: center; }
 
-    /* Crash Screens & Glitches */
+    /* Green RAM Artifact Lines */
+    #green-lines {
+      position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+      pointer-events: none; z-index: 150; display: none;
+      background: repeating-linear-gradient(
+        0deg,
+        rgba(0, 255, 68, 0.25) 0px, rgba(0, 255, 68, 0.25) 3px,
+        transparent 3px, transparent 14px
+      );
+      animation: jitter 0.1s infinite;
+    }
+    @keyframes jitter {
+      0% { transform: translateY(0px); }
+      50% { transform: translateY(3px); }
+      100% { transform: translateY(-2px); }
+    }
+
+    /* Static ESD Glitch */
+    #glitch-overlay {
+      position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+      pointer-events: none; z-index: 140; display: none;
+      background: repeating-linear-gradient(90deg, rgba(255,0,0,0.15) 0px, rgba(0,255,0,0.15) 2px, transparent 4px);
+    }
+
+    /* Crash Screens */
     #bsod {
       position: absolute; top: 0; left: 0; width: 100%; height: 100%;
       background: #0078d7; color: white; padding: 80px; display: none; z-index: 200;
-      font-family: -apple-system, sans-serif;
     }
     #dead-black {
       position: absolute; top: 0; left: 0; width: 100%; height: 100%;
-      background: #000; display: none; z-index: 300;
-    }
-    #glitch-overlay {
-      position: absolute; top: 0; left: 0; width: 100%; height: 100%;
-      pointer-events: none; z-index: 150; display: none;
-      background: repeating-linear-gradient(0deg, rgba(255,0,0,0.15) 0px, rgba(0,255,0,0.15) 2px, transparent 4px);
+      background: #000; color: #ff3344; display: none; justify-content: center;
+      align-items: center; font-family: monospace; font-size: 20px; z-index: 300;
     }
   </style>
 </head>
 <body>
 
   <div id="container">
-    <!-- Left 40 Hardware Dismantle Panel -->
+    <!-- Left 40 Hardware Rack -->
     <div id="hardware-panel">
       <div class="panel-hdr">
-        <span>CHASSIS HARDWARE RACK</span>
-        <button onclick="location.reload()" style="background:#0284c7; border:none; color:white; padding:4px 8px; border-radius:4px; cursor:pointer; font-size:10px;">REBOOT PC</button>
+        <span>HARDWARE RACK</span>
+        <div class="hdr-btns">
+          <button class="btn-reboot" onclick="rebootPC()">REBOOT</button>
+          <button class="btn-fix" onclick="fixPC()">FIX PC</button>
+        </div>
       </div>
       <div id="parts-list"></div>
     </div>
 
-    <!-- Right Fully Functional OS Desktop -->
+    <!-- Right OS Desktop -->
     <div id="desktop-wrapper">
+      <div id="green-lines"></div>
       <div id="glitch-overlay"></div>
 
-      <!-- App 1: Task Manager -->
-      <div class="win" id="win-taskmgr" style="top: 40px; left: 40px; width: 340px; height: 240px;">
-        <div class="win-hdr"><span>Task Manager</span><span>✕</span></div>
-        <div class="win-body">
-          CPU Usage: <b id="ui-cpu">12%</b> (Temp: <span id="ui-temp" style="color:#4ade80;">42°C</span>)<br>
-          RAM Usage: <b id="ui-ram">4.2 / 32.0 GB (13%)</b><br>
-          GPU Core: <b id="ui-gpu">1800 MHz (Active)</b><br>
-          Disk Health: <b id="ui-disk" style="color:#4ade80;">100% SMART OK</b><br>
-          Audio Engine: <b id="ui-audio">Realtek ALC4080 (Operational)</b>
+      <!-- App 1: VLC Media Player -->
+      <div class="win" style="top: 25px; left: 25px; width: 320px; height: 220px;">
+        <div class="win-hdr"><span>🟠 VLC Media Player - 4K_Sample.mp4</span><span>✕</span></div>
+        <div class="win-body" style="padding:0; background:#000; display:flex; flex-direction:column; align-items:center; justify-content:center;">
+          <canvas id="vlc-canvas" width="300" height="140"></canvas>
+          <div style="width:100%; padding:4px 10px; background:#111; font-size:10px; color:#aaa; display:flex; justify-content:space-between;">
+            <span id="vlc-status">▶ Playing (60 FPS)</span>
+            <span id="vlc-audio">🔊 Audio OK</span>
+          </div>
         </div>
       </div>
 
-      <!-- App 2: CLI Console -->
-      <div class="win" id="win-cli" style="top: 40px; right: 40px; width: 440px; height: 320px;">
-        <div class="win-hdr"><span>Kernel Event Terminal</span><span>✕</span></div>
-        <div class="win-body" id="kernel-log" style="color:#00ff88; background:#0a0f18;">
-          [KERNEL] CyberOS 11 Kernel Booted successfully.<br>
-          [PCIe] 16x Lanes negotiated at Gen 5.0 speed.<br>
-          [ACPI] Power profile: HIGH PERFORMANCE BALANCED.<br>
+      <!-- App 2: File Explorer (Mounts 32GB USB Drive) -->
+      <div class="win" style="top: 25px; left: 365px; width: 300px; height: 220px;">
+        <div class="win-hdr"><span>📁 File Explorer - This PC</span><span>✕</span></div>
+        <div class="win-body" style="display:flex; flex-direction:column; gap:8px;">
+          <div style="background:rgba(255,255,255,0.05); padding:8px; border-radius:4px;" id="drive-c">
+            💿 <b>Local Disk (C:)</b><br>
+            <span style="font-size:10px; color:#4ade80;">NVMe System Drive (Healthy)</span>
+          </div>
+          <div style="background:rgba(255,255,255,0.05); padding:8px; border-radius:4px;" id="drive-usb">
+            🔌 <b>USB Drive (D:) - 32GB</b><br>
+            <span style="font-size:10px; color:#38bdf8;">Mounted & Ready (31.2 GB Free)</span>
+          </div>
         </div>
       </div>
 
-      <!-- App 3: Interactive Notepad -->
-      <div class="win" id="win-note" style="bottom: 80px; left: 120px; width: 300px; height: 180px;">
-        <div class="win-hdr"><span>Notepad (Try Typing Here)</span><span>✕</span></div>
-        <div class="win-body" style="padding:0;">
-          <textarea id="notepad-input" style="width:100%; height:100%; background:transparent; border:none; outline:none; color:#fff; font-family:inherit; padding:10px; resize:none;" placeholder="Type with your physical keyboard..."></textarea>
+      <!-- App 3: Web Browser -->
+      <div class="win" style="bottom: 65px; left: 25px; width: 360px; height: 230px;">
+        <div class="win-hdr"><span>🌐 CyberBrowser - https://github.com</span><span>✕</span></div>
+        <div class="win-body" id="browser-body" style="background:#fff; color:#111;">
+          <h3 style="margin-bottom:6px;">Welcome to GitHub</h3>
+          <p style="font-size:11px; color:#444;">Connected to Internet via High-Speed Wi-Fi 7 / 2.5GbE.</p>
+          <button onclick="alert('Ping: 12ms! Connection Stable.')" style="margin-top:12px; padding:6px 12px; background:#0284c7; color:white; border:none; border-radius:4px; cursor:pointer;">Test Ping</button>
+        </div>
+      </div>
+
+      <!-- App 4: Kernel CLI Terminal -->
+      <div class="win" style="bottom: 65px; right: 25px; width: 400px; height: 230px;">
+        <div class="win-hdr"><span>💻 Kernel Event Terminal</span><span>✕</span></div>
+        <div class="win-body" id="kernel-log" style="color:#00ff88; background:#0a0f18; font-family:monospace; font-size:11px;">
+          [KERNEL] CyberOS 11 Kernel Booted.<br>
+          [USB] Mounted 32GB Flash Drive at D:\<br>
+          [VLC] Hardware Decode Active (60 FPS).<br>
         </div>
       </div>
 
       <!-- Taskbar -->
       <div id="taskbar">
-        <div class="start-btn">CyberOS</div>
+        <div class="start-btn">CyberOS 11</div>
         <div class="tray">
           <span id="tray-net">🌐 Wi-Fi (1200 Mbps)</span>
           <span id="tray-vol">🔊 100%</span>
@@ -147,87 +189,68 @@
         </div>
       </div>
 
-      <!-- BSoD Screen -->
+      <!-- BSoD & Black Screens -->
       <div id="bsod">
         <h1 style="font-size: 80px; margin-bottom: 20px;">:(</h1>
         <h2>Your PC ran into a problem and needs to restart.</h2>
         <p style="margin-top: 20px; font-size: 16px;" id="bsod-msg">Stop Code: CRITICAL_PROCESS_DIED</p>
       </div>
-
-      <!-- Pure Dead Black Screen -->
       <div id="dead-black"></div>
     </div>
   </div>
 
   <script>
-    // --- 40 Real Hardware Components Database ---
+    // --- 40 Hardware Components ---
     const HARDWARE_PARTS = [
-      // Core Processor & Socket
       { id: "cpu", cat: "CPU & Socket", name: "Intel Core i9-14900K Processor", tag: "CORE" },
       { id: "socket_latch", cat: "CPU & Socket", name: "LGA1700 Socket Locking Latch", tag: "MECH" },
       { id: "cpu_pins", cat: "CPU & Socket", name: "Gold CPU Socket Pins", tag: "PIN" },
-      { id: "paste", cat: "CPU & Socket", name: "Thermal Paste Paste Interface", tag: "THERMAL" },
-      { id: "ihs", cat: "CPU & Socket", name: "CPU Integrated Heat Spreader (Delid)", tag: "COPPER" },
-
-      // Memory System (RAM)
+      { id: "paste", cat: "CPU & Socket", name: "Thermal Paste Interface", tag: "THERMAL" },
+      { id: "ihs", cat: "CPU & Socket", name: "CPU Integrated Heat Spreader", tag: "COPPER" },
       { id: "ram_a1", cat: "Memory System", name: "DDR5 RAM Stick (Channel A1 - 16GB)", tag: "RAM" },
       { id: "ram_b1", cat: "Memory System", name: "DDR5 RAM Stick (Channel B1 - 16GB)", tag: "RAM" },
       { id: "spd_chip", cat: "Memory System", name: "RAM SPD EEPROM Profile Chip", tag: "EEPROM" },
       { id: "ram_clips", cat: "Memory System", name: "DIMM Slot Retaining Clips", tag: "PLASTIC" },
-
-      // Graphics & Display
       { id: "gpu", cat: "Graphics System", name: "PCIe RTX 4090 GPU Card", tag: "PCIe" },
       { id: "vram", cat: "Graphics System", name: "GDDR6X Video Memory Chips", tag: "VRAM" },
       { id: "dp_cable", cat: "Graphics System", name: "DisplayPort 2.1 Monitor Cable", tag: "CABLE" },
       { id: "pcie_lock", cat: "Graphics System", name: "PCIe x16 Slot Retention Lock", tag: "CLIP" },
       { id: "gpu_fans", cat: "Graphics System", name: "Triple GPU Axial Cooling Fans", tag: "FAN" },
-
-      // Storage Drives
       { id: "nvme_sys", cat: "Storage (Drives)", name: "NVMe M.2 System SSD (OS Drive)", tag: "NVMe" },
       { id: "nvme_sink", cat: "Storage (Drives)", name: "M.2 Aluminum Heatsink Armor", tag: "COOLER" },
       { id: "sata_hdd", cat: "Storage (Drives)", name: "SATA 3.5-inch 4TB HDD", tag: "SATA" },
       { id: "sata_cable", cat: "Storage (Drives)", name: "SATA 6Gbps Red Data Cable", tag: "WIRE" },
-
-      // Power Delivery (PSU & VRM)
       { id: "atx24", cat: "Power Supply Unit", name: "Main 24-Pin ATX Motherboard Cable", tag: "12V" },
       { id: "cpu_eps", cat: "Power Supply Unit", name: "CPU 8+8 Pin EPS Power Harness", tag: "12V" },
       { id: "pci12v", cat: "Power Supply Unit", name: "12VHPWR 16-Pin GPU Power Connector", tag: "600W" },
       { id: "vrm_sink", cat: "Power Supply Unit", name: "VRM Phase Power Heatsink", tag: "MOSFET" },
       { id: "capacitors", cat: "Power Supply Unit", name: "Solid Capacitors Array", tag: "CAP" },
-      { id: "ground_screw", cat: "Power Supply Unit", name: "Chassis Motherboard Grounding Screws", tag: "GND" },
-
-      // Motherboard Chips & Clock
-      { id: "cmos_bat", cat: "Motherboard Hardware", name: "CMOS CR2032 Coin Battery", tag: "3V" },
-      { id: "chipset", cat: "Motherboard Hardware", name: "Z790 Motherboard Chipset (Southbridge)", tag: "CHIP" },
-      { id: "crystal_osc", cat: "Motherboard Hardware", name: "24.000 MHz Crystal Oscillator Clock", tag: "CLOCK" },
-      { id: "bios_chip", cat: "Motherboard Hardware", name: "SPI Flash Dual-BIOS Chip", tag: "ROM" },
-      { id: "front_panel", cat: "Motherboard Hardware", name: "Front Panel Power SW Jumper Pin", tag: "SWITCH" },
-
-      // Cooling & Thermal
+      { id: "ground_screw", cat: "Power Supply Unit", name: "Chassis Grounding Screws", tag: "GND" },
+      { id: "cmos_bat", cat: "Motherboard", name: "CMOS CR2032 Coin Battery", tag: "3V" },
+      { id: "chipset", cat: "Motherboard", name: "Z790 Chipset (Southbridge)", tag: "CHIP" },
+      { id: "crystal_osc", cat: "Motherboard", name: "24.000 MHz Crystal Clock", tag: "CLOCK" },
+      { id: "bios_chip", cat: "Motherboard", name: "SPI Flash Dual-BIOS Chip", tag: "ROM" },
+      { id: "front_panel", cat: "Motherboard", name: "Front Panel Power SW Pin", tag: "SWITCH" },
       { id: "aio_pump", cat: "Thermal Cooling", name: "360mm Liquid AIO Cooler Pump", tag: "PUMP" },
       { id: "rad_fans", cat: "Thermal Cooling", name: "Radiator High-Pressure Fans", tag: "RPM" },
       { id: "case_fans", cat: "Thermal Cooling", name: "Front Intake Chassis Fans", tag: "AIR" },
       { id: "dust_mesh", cat: "Thermal Cooling", name: "Bottom Dust Magnetic Filter", tag: "FILTER" },
-
-      // Audio & Networking & I/O
-      { id: "audio_chip", cat: "I/O & Peripherals", name: "Realtek HD Audio DAC Subsystem", tag: "DAC" },
+      { id: "audio_chip", cat: "I/O & Peripherals", name: "Realtek HD Audio DAC Chip", tag: "DAC" },
       { id: "nic_chip", cat: "I/O & Peripherals", name: "Intel 2.5GbE Ethernet Controller", tag: "LAN" },
-      { id: "wifi_ant", cat: "I/O & Peripherals", name: "Wi-Fi 7 External RP-SMA Antenna", tag: "RF" },
-      { id: "usb_host", cat: "I/O & Peripherals", name: "USB 3.2 xHCI Host Controller", tag: "USB" },
+      { id: "wifi_ant", cat: "I/O & Peripherals", name: "Wi-Fi 7 External Antenna", tag: "RF" },
+      { id: "usb_host", cat: "I/O & Peripherals", name: "USB 3.2 Host Controller (32GB Drive)", tag: "USB" },
       { id: "kbd_wire", cat: "I/O & Peripherals", name: "Mechanical Keyboard USB Wire", tag: "HID" },
       { id: "mouse_sensor",cat: "I/O & Peripherals", name: "Gaming Mouse Optical Sensor", tag: "HID" },
-      { id: "case_led", cat: "I/O & Peripherals", name: "ARGB Lighting Synchronization Header", tag: "RGB" }
+      { id: "case_led", cat: "I/O & Peripherals", name: "ARGB Lighting Header", tag: "RGB" }
     ];
 
-    // --- Render Parts List by Category ---
     const listEl = document.getElementById('parts-list');
     let lastCat = "";
     HARDWARE_PARTS.forEach(p => {
       if (p.cat !== lastCat) {
-        const catHeader = document.createElement('div');
-        catHeader.className = 'cat-title';
-        catHeader.innerText = p.cat;
-        listEl.appendChild(catHeader);
+        const h = document.createElement('div');
+        h.className = 'cat-title'; h.innerText = p.cat;
+        listEl.appendChild(h);
         lastCat = p.cat;
       }
       const item = document.createElement('div');
@@ -238,11 +261,41 @@
       listEl.appendChild(item);
     });
 
-    // --- OS Realtime Dynamics ---
-    let cpuTemp = 42;
-    let isFrozen = false;
-    const logBox = document.getElementById('kernel-log');
+    // --- VLC Player Live Animation ---
+    const vlcCvs = document.getElementById('vlc-canvas');
+    const vlcCtx = vlcCvs.getContext('2d');
+    let vlcX = 20, vlcY = 20, vlcVx = 3, vlcVy = 2.5;
+    let isRamSlow = false;
+    let isSystemDead = false;
+    let vlcTimer = 0;
 
+    function renderVLC() {
+      requestAnimationFrame(renderVLC);
+      if (isSystemDead) return;
+
+      // If RAM pulled, artificially choke frame rate to 4 FPS!
+      if (isRamSlow) {
+        vlcTimer++;
+        if (vlcTimer % 18 !== 0) return;
+      }
+
+      vlcCtx.fillStyle = '#090d16';
+      vlcCtx.fillRect(0, 0, 300, 140);
+
+      vlcX += vlcVx; vlcY += vlcVy;
+      if (vlcX < 0 || vlcX > 260) vlcVx *= -1;
+      if (vlcY < 0 || vlcY > 110) vlcVy *= -1;
+
+      vlcCtx.fillStyle = '#f97316';
+      vlcCtx.fillRect(vlcX, vlcY, 40, 30);
+      vlcCtx.fillStyle = '#fff';
+      vlcCtx.font = 'bold 12px monospace';
+      vlcCtx.fillText('VLC', vlcX + 8, vlcY + 20);
+    }
+    renderVLC();
+
+    // --- Kernel Logging & Time ---
+    const logBox = document.getElementById('kernel-log');
     function klog(text, err = false) {
       const line = document.createElement('div');
       if (err) line.style.color = '#ff3344';
@@ -250,126 +303,150 @@
       logBox.appendChild(line);
       logBox.scrollTop = logBox.scrollHeight;
     }
-
-    // Time ticker
     setInterval(() => {
-      if (!isFrozen) {
-        document.getElementById('tray-time').innerText = new Date().toLocaleTimeString();
-      }
+      if (!isSystemDead) document.getElementById('tray-time').innerText = new Date().toLocaleTimeString();
     }, 1000);
+
+    // --- Crash & Reboot vs Fix Logic ---
+    const rippedState = {};
+    let ramTimeout1 = null, ramTimeout2 = null;
 
     function triggerBSOD(code) {
       document.getElementById('bsod-msg').innerText = `Stop Code: ${code}`;
       document.getElementById('bsod').style.display = 'block';
-      isFrozen = true;
+      isSystemDead = true;
     }
 
-    function triggerBlackout() {
-      document.getElementById('dead-black').style.display = 'block';
-      isFrozen = true;
+    function triggerBlackout(msg = "") {
+      const db = document.getElementById('dead-black');
+      db.innerText = msg;
+      db.style.display = 'flex';
+      isSystemDead = true;
     }
 
-    // --- 40 Part-Tear Handlers ---
-    const rippedState = {};
+    // REBOOT: Does NOT restore hardware! If critical parts missing, fails again!
+    function rebootPC() {
+      clearTimeout(ramTimeout1);
+      clearTimeout(ramTimeout2);
+      document.getElementById('bsod').style.display = 'none';
+      document.getElementById('dead-black').style.display = 'none';
+      document.getElementById('green-lines').style.display = 'none';
+      isSystemDead = false;
 
+      if (rippedState['atx24'] || rippedState['cpu_eps']) {
+        triggerBlackout("NO POWER TO MOTHERBOARD.");
+        return;
+      }
+      if (rippedState['cpu'] || rippedState['cpu_pins']) {
+        triggerBlackout("BIOS POST ERROR: NO CPU DETECTED.");
+        return;
+      }
+      if (rippedState['nvme_sys']) {
+        triggerBlackout("BOOTMGR IS MISSING. NO OS DRIVE FOUND.");
+        return;
+      }
+      if (rippedState['ram_a1'] || rippedState['ram_b1']) {
+        triggerBSOD("MEMORY_MANAGEMENT (HARDWARE STILL MISSING)");
+        return;
+      }
+
+      klog("System Soft-Rebooted cleanly. Active hardware online.");
+    }
+
+    // FIX PC: Full Hardware Reset!
+    function fixPC() {
+      location.reload();
+    }
+
+    // --- 40 Hardware Rip Events ---
     function rip(id) {
       if (rippedState[id]) return;
       rippedState[id] = true;
-      const el = document.getElementById(`btn-${id}`);
-      el.classList.add('ripped');
+      document.getElementById(`btn-${id}`).classList.add('ripped');
 
-      // Specific Hardware Breakdown Logic
       switch (id) {
+        case 'ram_a1':
+        case 'ram_b1':
+          // 3-Stage RAM Failure Sequence!
+          isRamSlow = true;
+          document.getElementById('vlc-status').innerText = "▶ Stuttering (4 FPS - LOW MEM)";
+          document.getElementById('vlc-status').style.color = "#eab308";
+          klog("WARNING: Memory Bank disconnected! System severely lagging...", true);
+
+          // 5s later: Green Artifact Lines
+          ramTimeout1 = setTimeout(() => {
+            if (!isSystemDead) {
+              document.getElementById('green-lines').style.display = 'block';
+              klog("CRITICAL: Video/System Bus memory corruption!", true);
+            }
+          }, 5000);
+
+          // 10s later (another 5s): Full BSoD
+          ramTimeout2 = setTimeout(() => {
+            if (!isSystemDead) {
+              triggerBSOD("PAGE_FAULT_IN_NONPAGED_AREA");
+            }
+          }, 10000);
+          break;
+
+        case 'usb_host':
+          // 32GB USB Drive Disappears!
+          document.getElementById('drive-usb').style.display = 'none';
+          klog("USB 3.2 Controller unplugged! 32GB Drive (D:) forcefully ejected.", true);
+          break;
+
+        case 'wifi_ant':
+        case 'nic_chip':
+          // Browser Disconnects!
+          document.getElementById('tray-net').innerText = "❌ No Internet";
+          document.getElementById('browser-body').innerHTML = `
+            <div style="text-align:center; padding-top:30px; color:#555;">
+              <h2>🦖 No Internet</h2>
+              <p style="font-size:11px; margin-top:8px;">ERR_INTERNET_DISCONNECTED</p>
+            </div>`;
+          klog("Network Adapter offline. Connections dropped.", true);
+          break;
+
+        case 'audio_chip':
+          document.getElementById('tray-vol').innerText = "🔇 Muted";
+          document.getElementById('vlc-audio').innerText = "🔇 No Audio Device";
+          document.getElementById('vlc-audio').style.color = "#ff3344";
+          klog("Realtek Audio DAC detached.");
+          break;
+
         case 'atx24':
         case 'cpu_eps':
         case 'front_panel':
-          klog("POWER VOLTAGE COLLAPSED TO 0.0V. RAIL DROPPED.", true);
-          triggerBlackout();
+          triggerBlackout("");
           break;
 
-        case 'pci12v':
         case 'gpu':
-          klog("PCIe DEVICE REMOVAL EXCEPTION: VIDEO OUTPUT DEAD", true);
-          document.getElementById('ui-gpu').innerText = "DISCONNECTED / MISSING";
-          triggerBSOD("VIDEO_TDR_FAILURE (nvlddmkm.sys)");
+        case 'pci12v':
+          triggerBSOD("VIDEO_TDR_FAILURE");
           break;
 
         case 'dp_cable':
-          document.getElementById('dead-black').style.display = 'block';
-          break;
-
-        case 'ram_a1':
-        case 'ram_b1':
-          klog("ECC MEMORY BIT PARITY CRITICAL ERROR IN BANK 0x00", true);
-          document.getElementById('ui-ram').innerText = "CORRUPTED 0xDEADBEEF";
-          triggerBSOD("PAGE_FAULT_IN_NONPAGED_AREA");
-          break;
-
-        case 'cpu':
-        case 'cpu_pins':
-        case 'socket_latch':
-          klog("PROCESSOR HARDWARE INTERRUPT (NMI) BUS DISCONNECT", true);
-          triggerBSOD("SYSTEM_SERVICE_EXCEPTION (hal.dll)");
-          break;
-
-        case 'paste':
-        case 'aio_pump':
-          klog("CRITICAL COOLING FAILURE: PUMP 0 RPM", true);
-          setInterval(() => {
-            cpuTemp += 15;
-            document.getElementById('ui-temp').innerText = `${cpuTemp}°C (DANGER)`;
-            document.getElementById('ui-temp').style.color = '#ff3344';
-            if (cpuTemp > 105) triggerBSOD("THERMAL_SHUTDOWN_HALTED");
-          }, 600);
+          triggerBlackout("NO SIGNAL [DP-1]");
           break;
 
         case 'nvme_sys':
-          klog("I/O STORAGE TIMEOUT ON CONTROLLER 0. SYSTEM CANNOT PAGE.", true);
-          document.getElementById('ui-disk').innerText = "UNREADABLE (0 MB/s)";
-          document.getElementById('ui-disk').style.color = "#ff3344";
-          setTimeout(() => triggerBSOD("CRITICAL_PROCESS_DIED"), 1200);
+          document.getElementById('drive-c').style.color = "#ff3344";
+          klog("NVMe OS Drive pulled! System crashing...", true);
+          setTimeout(() => triggerBSOD("UNMOUNTABLE_BOOT_VOLUME"), 1500);
           break;
 
         case 'ground_screw':
           document.getElementById('glitch-overlay').style.display = 'block';
-          klog("ELECTROSTATIC DISCHARGE (ESD) ARTIFACTS ON SYSTEM BUS", true);
+          klog("ESD Static Glitch Interference!", true);
           break;
 
         case 'cmos_bat':
-          klog("RTC CMOS BATTERY DISCHARGED. RESTORING 1970 UNIX TIME.");
           document.getElementById('tray-time').innerText = "1/1/1970 00:00 AM";
-          break;
-
-        case 'audio_chip':
-          document.getElementById('tray-vol').innerText = "🔇 NO DEVICE";
-          document.getElementById('ui-audio').innerText = "Hardware Missing";
-          klog("AUDIO ENDPOINT CODEC DETACHED.");
-          break;
-
-        case 'nic_chip':
-        case 'wifi_ant':
-          document.getElementById('tray-net').innerText = "❌ Disconnected";
-          klog("NETWORK ADAPTER CARRIER LOST.");
-          break;
-
-        case 'kbd_wire':
-          document.getElementById('notepad-input').disabled = true;
-          document.getElementById('notepad-input').placeholder = "KEYBOARD DISCONNECTED. CANNOT TYPE.";
-          klog("HID KEYBOARD UNPLUGGED.");
-          break;
-
-        case 'mouse_sensor':
-          document.body.style.cursor = 'none';
-          klog("OPTICAL SENSOR FAULT. CURSOR DESYNC.");
-          break;
-
-        case 'crystal_osc':
-          klog("CLOCK GENERATOR SUSPENDED. INSTRUCTION PIPELINE DRIFT.", true);
-          isFrozen = true;
+          klog("CMOS Battery dead. Clock reset to 1970.");
           break;
 
         default:
-          klog(`HARDWARE DETACHED: ${id.toUpperCase()}. ACPI DEVICE DISCONNECTED.`);
+          klog(`Hardware detached: ${id.toUpperCase()}`);
           break;
       }
     }
