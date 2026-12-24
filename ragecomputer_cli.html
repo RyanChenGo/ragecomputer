@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>CyberRip - Hardware Destruction Simulator</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body, html {
+      width: 100%; height: 100%; overflow: hidden;
+      background: #08080a; font-family: 'Consolas', 'Courier New', monospace;
+      color: #00ff66; user-select: none;
+    }
+
+    /* Overall Layout */
+    #workspace {
+      display: flex; width: 100%; height: 100%; position: relative;
+    }
+
+    /* Left Hardware Toolbox */
+    #hardware-rack {
+      width: 320px; background: #0f1115; border-right: 2px solid #202530;
+      display: flex; flex-direction: column; padding: 20px; gap: 12px;
+      box-shadow: 10px 0 30px rgba(0,0,0,0.8); z-index: 20;
+    }
+    .panel-title {
+      font-size: 14px; font-weight: bold; color: #fff; letter-spacing: 2px;
+      margin-bottom: 8px; border-bottom: 1px solid #202530; padding-bottom: 8px;
+    }
+    .part-btn {
+      background: #181c24; border: 1px solid #2d3545; color: #a0aec0;
+      padding: 12px 16px; border-radius: 6px; cursor: pointer; text-align: left;
+      font-size: 13px; font-weight: bold; display: flex; justify-content: space-between;
+      align-items: center; transition: all 0.2s;
+    }
+    .part-btn:hover { border-color: #ff3344; color: #fff; }
+    .part-btn.ripped {
+      background: rgba(255, 51, 68, 0.1); border-color: #ff3344; color: #ff3344;
+      text-decoration: line-through; opacity: 0.6;
+    }
+    .badge {
+      font-size: 10px; padding: 2px 6px; border-radius: 4px; background: #222;
+    }
+
+    /* Right CRT Terminal Screen */
+    #terminal-view {
+      flex: 1; height: 100%; position: relative; background: #020502;
+      overflow: hidden; padding: 30px; display: flex; flex-direction: column;
+    }
+
+    /* CRT Scanlines & Tube Curvature */
+    #crt-overlay {
+      position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+      background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.35) 50%),
+                  radial-gradient(circle, transparent 65%, black 130%);
+      background-size: 100% 4px, 100% 100%; pointer-events: none; z-index: 10;
+    }
+
+    #cli {
+      flex: 1; overflow-y: hidden; white-space: pre-wrap; font-size: 14px;
+      line-height: 1.5; text-shadow: 0 0 6px rgba(0,255,102,0.8);
+      word-break: break-all;
+    }
+
+    /* Glitch / No Signal Screen */
+    #glitch-screen {
+      position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+      background: #000; color: #ff3344; display: none; justify-content: center;
+      align-items: center; font-size: 32px; font-weight: bold; letter-spacing: 4px;
+      z-index: 15; text-shadow: 0 0 15px #ff3344;
+    }
+
+    /* Power Dead Screen */
+    #power-dead {
+      position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+      background: #000; z-index: 30; display: none;
+    }
+  </style>
+</head>
+<body>
+
+  <div id="workspace">
+    <!-- Left Component Rip Rack -->
+    <div id="hardware-rack">
+      <div class="panel-title">🛠️ HARDWARE CHASSIS</div>
+      
+      <div class="part-btn" onclick="ripPart('ram', this)">
+        <span>RAM Stick (DDR5 32GB)</span>
+        <span class="badge">PULL</span>
+      </div>
+
+      <div class="part-btn" onclick="ripPart('cooler', this)">
+        <span>CPU AIO Cooler</span>
+        <span class="badge">PULL</span>
+      </div>
+
+      <div class="part-btn" onclick="ripPart('nvme', this)">
+        <span>NVMe System SSD</span>
+        <span class="badge">PULL</span>
+      </div>
+
+      <div class="part-btn" onclick="ripPart('gpu', this)">
+        <span>PCIe RTX GPU</span>
+        <span class="badge">PULL</span>
+      </div>
+
+      <div class="part-btn" onclick="ripPart('cmos', this)">
+        <span>CMOS CR2032 Battery</span>
+        <span class="badge">PULL</span>
+      </div>
+
+      <div class="part-btn" onclick="ripPart('power', this)">
+        <span>Main 24-Pin ATX Power</span>
+        <span class="badge">PULL</span>
+      </div>
+
+      <div style="margin-top: auto;">
+        <button onclick="location.reload()" style="width:100%; padding:10px; background:#181c24; border:1px solid #444; color:#fff; cursor:pointer; font-family:inherit;">
+          🔄 REBUILD / RESET PC
+        </button>
+      </div>
+    </div>
+
+    <!-- Right CRT Monitor -->
+    <div id="terminal-view">
+      <div id="crt-overlay"></div>
+      <div id="cli"></div>
+      <div id="glitch-screen">⚠️ DISPLAY SIGNAL LOST [NO GPU]</div>
+      <div id="power-dead"></div>
+    </div>
+  </div>
+
+  <script>
+    const cli = document.getElementById('cli');
+    const glitchScreen = document.getElementById('glitch-screen');
+    const powerDead = document.getElementById('power-dead');
+
+    let isSystemAlive = true;
+    let cpuTemp = 42;
+    let cpuThermalLoop = null;
+
+    function log(text, isError = false) {
+      if (!isSystemAlive) return;
+      const span = document.createElement('span');
+      if (isError) span.style.color = '#ff3344';
+      span.textContent = text + '\n';
+      cli.appendChild(span);
+      cli.scrollTop = cli.scrollHeight;
+    }
+
+    // Normal OS Background Chatter
+    const normalTasks = [
+      "kernel: [kworker/u16:2] flush-259:0: writeback dirty pages",
+      "systemd[1]: Starting Daily apt upgrade and clean activities...",
+      "sshd[1024]: Received disconnect from 192.168.1.105: Client closed",
+      "crond[451]: (root) CMD (/usr/local/bin/backup-sync.sh > /dev/null)",
+      "kernel: CPU0: Core temperature normal (42°C)"
+    ];
+
+    setInterval(() => {
+      if (isSystemAlive) {
+        log(normalTasks[Math.floor(Math.random() * normalTasks.length)]);
+      }
+    }, 2500);
+
+    // Initial Boot Message
+    log("Linux Kernel 6.8.0-40-generic x86_64 loaded.");
+    log("All 16 Cores online. NVMe0n1 mounted as root ext4.");
+    log("System stable. Awaiting hardware operations...\n");
+
+    // --- HARDWARE DISRUPTION LOGIC ---
+    function ripPart(part, btn) {
+      if (btn.classList.contains('ripped')) return;
+      btn.classList.add('ripped');
+      btn.querySelector('.badge').innerText = 'DETACHED';
+
+      if (part === 'ram') {
+        // RAM PULL: Kernel Panic & Memory Dump Corruption
+        log("\n[FATAL] HARDWARE EXCEPTION: General Protection Fault in RAM Bank 0!", true);
+        log("kernel: Double fault: 0000 [#1] PREEMPT SMP NOPTI", true);
+        log("RIP: 0010:native_queued_spin_lock_slowpath+0x62/0x2a0", true);
+        log("RSP: 0018:ffffb8200007fe30 EFLAGS: 00010046", true);
+        
+        let corruptedMem = "";
+        for (let i = 0; i < 400; i++) {
+          corruptedMem += (Math.random() > 0.5 ? "0x" + Math.floor(Math.random()*16777215).toString(16) + " " : "@#%&?* ");
+        }
+        log(corruptedMem, true);
+        log("\n--- [ KERNEL PANIC: Fatal Exception in Interrupt - System Halted ] ---", true);
+        isSystemAlive = false;
+
+      } else if (part === 'cooler') {
+        // COOLER PULL: Thermal Throttling to Meltdown
+        log("\n[WARN] CPU FAN TACHOMETER: 0 RPM DETECTED!", true);
+        cpuThermalLoop = setInterval(() => {
+          cpuTemp += 14;
+          log(`[THERMAL MONITOR] Package Temp: ${cpuTemp}°C (CRITICAL LIMIT: 105°C)`, true);
+          if (cpuTemp >= 115) {
+            clearInterval(cpuThermalLoop);
+            log("kernel: CPU THERMAL TRIP HAZARD! HARDWARE AUTO EMERGENCY SHUTDOWN!", true);
+            setTimeout(() => powerDead.style.display = 'block', 600);
+            isSystemAlive = false;
+          }
+        }, 800);
+
+      } else if (part === 'nvme') {
+        // NVMe SSD PULL: I/O Read Error & Ext4 Corruption
+        log("\nkernel: blk_update_request: I/O error, dev nvme0n1, sector 489201 op 0x0:(READ)", true);
+        log("EXT4-fs error (device nvme0n1): ext4_lookup: deleted inode referenced: 1441804", true);
+        log("Aborting journal on device nvme0n1-8.", true);
+        log("Remounting filesystem read-only.", true);
+        log("/bin/bash: Input/output error (Command execution failed).", true);
+
+      } else if (part === 'gpu') {
+        // GPU PULL: Video Signal Cutout
+        glitchScreen.style.display = 'flex';
+        setTimeout(() => {
+          glitchScreen.innerText = "NO SIGNAL [HDMI-0 DISCONNECTED]";
+        }, 1500);
+
+      } else if (part === 'cmos') {
+        // CMOS BATTERY PULL: Epoch Time Reset
+        log("\n[ACPI] RTC Battery Voltage Dropped to 0.0V!", true);
+        log("systemd: System Clock Reset to Epoch: Thu Jan  1 00:00:00 UTC 1970");
+        log("hwclock: Hardware clock unresponsive, BIOS defaults restored.");
+
+      } else if (part === 'power') {
+        // POWER CUT: Immediate Black Screen Death
+        powerDead.style.display = 'block';
+        isSystemAlive = false;
+      }
+    }
+  </script>
+</body>
+</html>
